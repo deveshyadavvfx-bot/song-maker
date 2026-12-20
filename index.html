@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal AI Chat + AI Song Maker Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            surface: {
+              950: '#09090b',
+              900: '#111114',
+              850: '#18181c',
+              800: '#1f1f25',
+              700: '#2a2a32',
+            },
+            accent: {
+              500: '#6366f1',
+              400: '#818cf8',
+              600: '#4f46e5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #09090b; color: #f4f4f5; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a2a32; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    .prose-msg pre { background: #09090b; border: 1px solid #27272a; border-radius: 0.5rem; padding: 0.75rem; overflow-x: auto; margin: 0.5rem 0; font-size: 0.85rem; }
+    .prose-msg code { background: #27272a; padding: 0.1rem 0.35rem; border-radius: 0.25rem; font-size: 0.85em; }
+    .prose-msg pre code { background: transparent; padding: 0; }
+    .prose-msg p { margin-bottom: 0.5rem; }
+    .prose-msg p:last-child { margin-bottom: 0; }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex bg-surface-950 text-zinc-100">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-surface-900 border-r border-zinc-800/80 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <!-- Brand -->
+    <div class="p-4 border-b border-zinc-800/80 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
+          AI
+        </div>
+        <div>
+          <h1 class="text-sm font-semibold tracking-tight text-white leading-tight">Universal AI Studio</h1>
+          <p class="text-[11px] text-zinc-400">Chat + Song Maker</p>
+        </div>
+      </div>
+      <button class="lg:hidden p-1.5 text-zinc-400 hover:text-white rounded-lg" onclick="toggleSidebar(false)">✕</button>
+    </div>
+
+    <!-- Main Navigation -->
+    <nav class="p-3 space-y-1 border-b border-zinc-800/80">
+      <button onclick="switchView('chat')" id="nav-chat" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+        <span>💬</span> <span>AI Chat</span>
+      </button>
+      <button onclick="switchView('studio')" id="nav-studio" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+        <span>🎵</span> <span>AI Song Maker</span>
+      </button>
+      <button onclick="switchView('history')" id="nav-history" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+        <span>📚</span> <span>Song History</span>
+        <span id="songCountBadge" class="ml-auto text-xs bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded-full">0</span>
+      </button>
+      <button onclick="openSettings()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:bg-surface-800 hover:text-white transition">
+        <span>⚙️</span> <span>Settings</span>
+      </button>
+    </nav>
+
+    <!-- Chat History Section -->
+    <div class="p-3 flex items-center justify-between">
+      <span class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Chat History</span>
+      <button onclick="createNewChat()" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg font-medium transition">+ New Chat</button>
+    </div>
+    <div id="chatList" class="flex-1 overflow-y-auto px-3 pb-3 space-y-1"></div>
+
+    <!-- Footer Status -->
+    <div class="p-3 border-t border-zinc-800/80 text-[11px] text-zinc-400 space-y-1">
+      <div class="flex items-center justify-between">
+        <span>OpenRouter:</span>
+        <span id="statusOpenRouter" class="font-medium text-amber-400">Not Set</span>
+      </div>
+      <div class="flex items-center justify-between">
+        <span>Audio API:</span>
+        <span id="statusAudioApi" class="font-medium text-zinc-400">Prompt Mode</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0 h-screen">
+    <!-- Top Bar -->
+    <header class="h-14 border-b border-zinc-800/80 bg-surface-900/80 backdrop-blur px-4 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button class="lg:hidden p-2 rounded-lg bg-surface-800 text-zinc-300 hover:text-white" onclick="toggleSidebar(true)">☰</button>
+        <h2 id="topBarTitle" class="text-sm font-semibold text-white truncate">AI Chat</h2>
+        <span id="activeModelBadge" class="hidden sm:inline-block text-xs bg-surface-800 border border-zinc-700/70 text-zinc-300 px-2.5 py-0.5 rounded-full truncate max-w-[220px]"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openSettings()" class="text-xs px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 border border-zinc-700/70 text-zinc-200 transition">API Settings</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: AI CHAT -->
+    <section id="view-chat" class="flex-1 flex flex-col min-h-0">
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 max-w-4xl w-full mx-auto"></div>
+
+      <!-- Chat Input -->
+      <div class="p-4 border-t border-zinc-800/80 bg-surface-950/90">
+        <div class="max-w-4xl mx-auto">
+          <div class="flex items-end gap-2 bg-surface-900 border border-zinc-800 focus-within:border-indigo-500 rounded-2xl p-2 transition">
+            <textarea id="chatInput" rows="1" placeholder="Message AI... (Shift+Enter for new line)" class="flex-1 bg-transparent resize-none outline-none px-2.5 py-2 text-sm text-zinc-100 placeholder-zinc-500 max-h-40"></textarea>
+            <button id="sendChatBtn" onclick="sendChatMessage()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium transition shrink-0">Send</button>
+          </div>
+          <p class="text-[11px] text-zinc-500 mt-2 text-center">Powered by OpenRouter API. Conversations are saved locally in your browser.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: AI SONG MAKER STUDIO -->
+    <section id="view-studio" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
+      <div class="max-w-6xl mx-auto space-y-6">
+        <!-- Studio Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-indigo-950/60 via-surface-900 to-purple-950/50 border border-indigo-500/20 rounded-2xl p-5">
+          <div>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">🎹 AI Song Maker Studio</h3>
+            <p class="text-xs text-zinc-400 mt-1">Analyze a reference track's broad musical feel, write or preserve your exact lyrics, and generate 100% original music or production blueprints.</p>
+          </div>
+          <button onclick="resetStudio()" class="text-xs px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-zinc-700 text-zinc-200 self-start sm:self-auto">Reset Studio</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Left Column: Reference Upload & Lyrics -->
+          <div class="lg:col-span-7 space-y-6">
+            <!-- A. Reference Song Upload -->
+            <div class="bg-surface-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="text-sm font-semibold text-white">1. Reference Song Upload (Optional)</h4>
+                  <p class="text-xs text-zinc-400">Upload your own track or audio you have permission to use (MP3, WAV, M4A).</p>
+                </div>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">Broad Style Only</span>
+              </div>
+
+              <label class="block border-2 border-dashed border-zinc-700 hover:border-indigo-500 rounded-xl p-5 text-center cursor-pointer transition bg-surface-950/50">
+                <input type="file" id="refAudioInput" accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,.mp3,.wav,.m4a" class="hidden" onchange="handleReferenceUpload(event)" />
+                <div class="text-2xl mb-1">🎧</div>
+                <div id="refFileName" class="text-sm font-medium text-zinc-200">Click to upload reference audio</div>
+                <div class="text-xs text-zinc-500 mt-1">Analyzes tempo, energy, mood, instrumentation & atmosphere without copying melodies</div>
+              </label>
+
+              <div id="refPlayerWrap" class="hidden space-y-3 bg-surface-950 border border-zinc-800 rounded-xl p-3.5">
+                <audio id="refAudioPlayer" controls class="w-full h-10"></audio>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="analyzeRefBtn" onclick="analyzeReferenceTrack()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition">
+                    🔍 Analyze Musical Characteristics
+                  </button>
+                  <button onclick="clearReferenceAudio()" class="px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-zinc-300 text-xs transition">Remove</button>
+                </div>
+              </div>
+
+              <!-- Analysis Results -->
+              <div id="analysisResultBox" class="hidden bg-surface-950 border border-indigo-500/30 rounded-xl p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-indigo-400 uppercase tracking-wider">Reference Analysis</span>
+                  <button onclick="applyAnalysisToSettings()" class="text-xs text-indigo-400 hover:text-indigo-300 underline">Apply to Settings</button>
+                </div>
+                <div id="analysisGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"></div>
+              </div>
+            </div>
+
+            <!-- B. Custom Lyrics -->
+            <div class="bg-surface-900 border border-zinc-800 rounded-2xl p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-semibold text-white">2. Custom Lyrics</h4>
+                  <p class="text-xs text-zinc-400">Your exact lyrics are strictly preserved—never auto-rewritten.</p>
+                </div>
+                <button onclick="openLyricAssistant()" class="text-xs px-3 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/40 text-purple-300 font-medium transition">
+                  ✨ AI Lyric Assistant
+                </button>
+              </div>
+              <textarea id="songLyrics" rows="11" placeholder="[Verse 1]&#10;Paste or write your exact lyrics here...&#10;&#10;[Chorus]&#10;They will be preserved word-for-word." class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl p-3.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none font-mono leading-relaxed"></textarea>
+              <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                <span id="lyricsWordCount">0 words</span>
+                <span>Originality Guard: Never copies existing melodies or imitates specific artists</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Song Settings & Generation -->
+          <div class="lg:col-span-5 space-y-6">
+            <!-- D. Song Settings -->
+            <div class="bg-surface-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+              <h4 class="text-sm font-semibold text-white">3. Song Settings</h4>
+
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Song Name</label>
+                  <input id="songName" type="text" placeholder="e.g., Midnight Neon Echoes" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Genre</label>
+                    <input id="songGenre" type="text" value="Synthwave Pop" placeholder="e.g., Lo-Fi, Rock, Hip-Hop" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Mood</label>
+                    <input id="songMood" type="text" value="Atmospheric & Uplifting" placeholder="e.g., Melancholic, Energetic" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Vocal Type</label>
+                    <select id="songVocals" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none">
+                      <option value="Male">Male Vocals</option>
+                      <option value="Female">Female Vocals</option>
+                      <option value="Instrumental">Instrumental (No Vocals)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Language</label>
+                    <input id="songLanguage" type="text" value="English" placeholder="e.g., Hindi, English, Spanish" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Duration (seconds)</label>
+                    <input id="songDuration" type="number" min="15" max="300" value="120" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-xs text-zinc-400 mb-1">BPM</label>
+                    <input id="songBpm" type="number" min="50" max="200" value="110" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Instrument Preferences</label>
+                  <input id="songInstruments" type="text" value="Warm analog synths, punchy drums, electric bass, ambient pads" class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none" />
+                </div>
+
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Music Style Description</label>
+                  <textarea id="songStyleDesc" rows="3" placeholder="Describe production atmosphere, mix texture, dynamics..." class="w-full bg-surface-950 border border-zinc-800 focus:border-indigo-500 rounded-xl px-3 py-2 text-sm outline-none">Clean modern studio mix, wide stereo chorus, crisp percussion, warm low-end.</textarea>
+                </div>
+              </div>
+
+              <!-- Generate Buttons -->
+              <div class="pt-2 space-y-2">
+                <button id="generateSongBtn" onclick="generateSong(false)" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 transition">
+                  🚀 Generate Original Song
+                </button>
+                <button id="regenerateSongBtn" onclick="generateSong(true)" class="hidden w-full py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-zinc-700 text-zinc-200 font-medium text-xs transition">
+                  🔄 Regenerate New Arrangement (Same Lyrics)
+                </button>
+              </div>
+            </div>
+
+            <!-- E. Generation Output -->
+            <div id="generationOutputCard" class="hidden bg-surface-900 border border-zinc-800 rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="text-sm font-semibold text-white">Generation Result</h4>
+                <span id="genStatusBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">Idle</span>
+              </div>
+              <div id="genProgressText" class="text-xs text-zinc-400"></div>
+              <div id="genErrorBox" class="hidden text-xs bg-red-950/60 border border-red-500/40 text-red-300 rounded-xl p-3"></div>
+              <div id="genAudioResult" class="hidden space-y-3">
+                <audio id="generatedAudioPlayer" controls class="w-full h-10"></audio>
+                <div class="flex gap-2">
+                  <a id="downloadAudioBtn" download="ai-song.mp3" class="flex-1 text-center py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition">⬇ Download Audio</a>
+                </div>
+              </div>
+              <div id="genPromptResult" class="hidden space-y-2">
+                <div class="text-xs bg-amber-950/40 border border-amber-500/30 text-amber-200 rounded-xl p-3">
+                  <strong>No Audio Generation API configured.</strong> No fake audio was generated. Below is your ready-to-use original music-generation prompt blueprint:
+                </div>
+                <pre id="genPromptBlueprint" class="text-xs bg-surface-950 border border-zinc-800 rounded-xl p-3.5 whitespace-pre-wrap text-zinc-200 max-h-64 overflow-y-auto"></pre>
+                <button onclick="copyBlueprint()" class="w-full py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-xs text-zinc-200 font-medium transition">📋 Copy Prompt Blueprint</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: SONG HISTORY -->
+    <section id="view-history" class="hidden flex-1 overflow-y-auto p-4 sm:p-6">
+      <div class="max-w-5xl mx-auto space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-white">📚 Song History</h3>
+            <p class="text-xs text-zinc-400">Unlimited local projects saved in your browser (LocalStorage + IndexedDB).</p>
+          </div>
+          <button onclick="switchView('studio')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium">+ New Song</button>
+        </div>
+        <div id="songHistoryList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-surface-900 border border-zinc-800 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h3 class="text-base font-bold text-white">⚙️ API & Studio Settings</h3>
+        <button onclick="closeSettings()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <!-- Security Warning -->
+      <div class="bg-amber-950/40 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200 leading-relaxed">
+        <strong>Security Notice:</strong> API keys saved here are stored only in your browser's <code>localStorage</code> for local/personal use. <strong>Never expose secret API keys in public deployments</strong>—in production, route all API requests through a secure backend proxy.
+      </div>
+
+      <!-- OpenRouter Config -->
+      <div class="space-y-3">
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-indigo-400">OpenRouter API (Chat, Lyrics & Music Analysis)</h4>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">OpenRouter API Key</label>
+          <input id="cfgOpenRouterKey" type="password" placeholder="sk-or-v1-..." class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Custom AI Model Name</label>
+          <input id="cfgOpenRouterModel" type="text" placeholder="google/gemini-2.0-flash-001" class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <!-- Audio Generation API Config -->
+      <div class="space-y-3 border-t border-zinc-800 pt-4">
+        <h4 class="text-xs font-semibold uppercase tracking-wider text-purple-400">Audio Generation API (Optional)</h4>
+        <p class="text-[11px] text-zinc-400">OpenRouter does not generate audio. Connect a compatible audio endpoint (e.g., Hugging Face Inference, custom backend, or Suno/MusicGen proxy). Leave blank to use Prompt Blueprint mode.</p>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Audio API Endpoint URL</label>
+          <input id="cfgAudioEndpoint" type="url" placeholder="https://api-inference.huggingface.co/models/facebook/musicgen-small" class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Audio API Key (Bearer Token)</label>
+            <input id="cfgAudioKey" type="password" placeholder="Optional Bearer token" class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-zinc-400 mb-1">Audio Model Name</label>
+            <input id="cfgAudioModel" type="text" placeholder="e.g., musicgen-large" class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-zinc-400 mb-1">Response Format</label>
+          <select id="cfgAudioMode" class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500">
+            <option value="json">Standard JSON (expects audio_url or audio_base64)</option>
+            <option value="binary">Raw Audio Binary (e.g., Hugging Face Inference API)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-zinc-800">
+        <button onclick="closeSettings()" class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-xs text-zinc-300">Cancel</button>
+        <button onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI LYRIC ASSISTANT MODAL -->
+  <div id="lyricModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-surface-900 border border-zinc-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <h3 class="text-base font-bold text-white">✨ AI-Assisted Lyric Editor</h3>
+        <button onclick="closeLyricAssistant()" class="text-zinc-400 hover:text-white">✕</button>
+      </div>
+      <p class="text-xs text-zinc-400">Your main lyrics are never overwritten automatically. Describe the edit you want, review the suggestion, and choose whether to apply it.</p>
+      <input id="lyricInstruction" type="text" placeholder="e.g., Tighten the rhyme scheme in Verse 1, or add a catchy 4-line bridge" class="w-full bg-surface-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm outline-none focus:border-purple-500" />
+      <button id="runLyricAiBtn" onclick="runLyricAssistant()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition">Generate Suggestion</button>
+      <textarea id="lyricSuggestionBox" rows="10" readonly placeholder="AI suggestion will appear here..." class="w-full bg-surface-950 border border-zinc-800 rounded-xl p-3 text-sm font-mono text-zinc-200 outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeLyricAssistant()" class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-xs text-zinc-300">Keep Original</button>
+        <button onclick="applyLyricSuggestion()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">Replace Main Lyrics</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALL JAVASCRIPT AT END OF BODY -->
+  <script>
+    // ================= STATE & STORAGE =================
+    const STORAGE_KEYS = {
+      SETTINGS: 'uasi_settings_v1',
+      CHATS: 'uasi_chats_v1',
+      ACTIVE_CHAT: 'uasi_active_chat_v1',
+      SONGS: 'uasi_songs_v1'
+    };
+
+    let settings = {
+      openRouterKey: '',
+      openRouterModel: 'google/gemini-2.0-flash-001',
+      audioEndpoint: '',
+      audioKey: '',
+      audioModel: '',
+      audioMode: 'json'
+    };
+
+    let chats = [];
+    let activeChatId = null;
+    let songs = [];
+    let currentRefFile = null;
+    let currentAnalysis = null;
+    let lastBlueprintText = '';
+    let dbPromise = null;
+
+    // ================= INDEXEDDB FOR AUDIO BLOBS =================
+    function getAudioDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open('UniversalAISongDB', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('audioBlobs')) {
+            db.createObjectStore('audioBlobs');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
+    }
+
+    async function saveAudioBlob(id, blob) {
+      const db = await getAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('audioBlobs', 'readwrite');
+        tx.objectStore('audioBlobs').put(blob, id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getAudioBlob(id) {
+      const db = await getAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('audioBlobs', 'readonly');
+        const req = tx.objectStore('audioBlobs').get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteAudioBlob(id) {
+      const db = await getAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('audioBlobs', 'readwrite');
+        tx.objectStore('audioBlobs').delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // ================= INITIALIZATION =================
+    function init() {
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS) || 'null');
+        if (savedSettings) settings = { ...settings, ...savedSettings };
+      } catch {}
+
+      try {
+        chats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHATS) || '[]');
+      } catch { chats = []; }
+
+      try {
+        songs = JSON.parse(localStorage.getItem(STORAGE_KEYS.SONGS) || '[]');
+      } catch { songs = []; }
+
+      activeChatId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CHAT);
+      if (!chats.length) {
+        createNewChat(false);
+      } else if (!chats.find(c => c.id === activeChatId)) {
+        activeChatId = chats[0].id;
+      }
+
+      updateStatusIndicators();
+      renderChatList();
+      renderChatMessages();
+      renderSongHistory();
+      switchView('chat');
+
+      // Auto-resize chat input & Enter to send
+      const chatInput = document.getElementById('chatInput');
+      chatInput.addEventListener('input', () => {
+        chatInput.style.height = 'auto';
+        chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + 'px';
+      });
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendChatMessage();
+        }
+      });
+
+      // Lyrics word counter
+      document.getElementById('songLyrics').addEventListener('input', updateLyricsCount);
+      updateLyricsCount();
+    }
+
+    function updateLyricsCount() {
+      const text = document.getElementById('songLyrics').value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      document.getElementById('lyricsWordCount').textContent = `${count} words`;
+    }
+
+    // ================= NAVIGATION & SIDEBAR =================
+    function toggleSidebar(show) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('mobileBackdrop');
+      if (show) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function switchView(view) {
+      ['chat', 'studio', 'history'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        const btn = document.getElementById(`nav-${v}`);
+        if (v === view) {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 transition';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-zinc-300 hover:bg-surface-800 hover:text-white transition';
+        }
+      });
+
+      const titles = { chat: 'AI Chat', studio: 'AI Song Maker Studio', history: 'Song History' };
+      document.getElementById('topBarTitle').textContent = titles[view];
+      if (view === 'history') renderSongHistory();
+      toggleSidebar(false);
+    }
+
+    // ================= SETTINGS =================
+    function openSettings() {
+      document.getElementById('cfgOpenRouterKey').value = settings.openRouterKey || '';
+      document.getElementById('cfgOpenRouterModel').value = settings.openRouterModel || 'google/gemini-2.0-flash-001';
+      document.getElementById('cfgAudioEndpoint').value = settings.audioEndpoint || '';
+      document.getElementById('cfgAudioKey').value = settings.audioKey || '';
+      document.getElementById('cfgAudioModel').value = settings.audioModel || '';
+      document.getElementById('cfgAudioMode').value = settings.audioMode || 'json';
+      document.getElementById('settingsModal').classList.remove('hidden');
+      document.getElementById('settingsModal').classList.add('flex');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.add('hidden');
+      document.getElementById('settingsModal').classList.remove('flex');
+    }
+
+    function saveSettings() {
+      settings.openRouterKey = document.getElementById('cfgOpenRouterKey').value.trim();
+      settings.openRouterModel = document.getElementById('cfgOpenRouterModel').value.trim() || 'google/gemini-2.0-flash-001';
+      settings.audioEndpoint = document.getElementById('cfgAudioEndpoint').value.trim();
+      settings.audioKey = document.getElementById('cfgAudioKey').value.trim();
+      settings.audioModel = document.getElementById('cfgAudioModel').value.trim();
+      settings.audioMode = document.getElementById('cfgAudioMode').value;
+
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      updateStatusIndicators();
+      closeSettings();
+    }
+
+    function updateStatusIndicators() {
+      const orEl = document.getElementById('statusOpenRouter');
+      const auEl = document.getElementById('statusAudioApi');
+      const badge = document.getElementById('activeModelBadge');
+
+      if (settings.openRouterKey) {
+        orEl.textContent = 'Connected';
+        orEl.className = 'font-medium text-emerald-400';
+      } else {
+        orEl.textContent = 'Not Set';
+        orEl.className = 'font-medium text-amber-400';
+      }
+
+      if (settings.audioEndpoint) {
+        auEl.textContent = 'Configured';
+        auEl.className = 'font-medium text-emerald-400';
+      } else {
+        auEl.textContent = 'Prompt Mode';
+        auEl.className = 'font-medium text-zinc-400';
+      }
+
+      badge.textContent = settings.openRouterModel || 'No model';
+      document.getElementById('songCountBadge').textContent = songs.length;
+    }
+
+    // ================= OPENROUTER HELPER =================
+    async function callOpenRouter(messages) {
+      if (!settings.openRouterKey) {
+        throw new Error('OpenRouter API key is not configured. Open Settings to add your key.');
+      }
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${settings.openRouterKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': window.location.origin || 'http://localhost',
+          'X-Title': 'Universal AI Studio'
+        },
+        body: JSON.stringify({
+          model: settings.openRouterModel || 'google/gemini-2.0-flash-001',
+          messages
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `OpenRouter HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      return data.choices?.[0]?.message?.content || '';
+    }
+
+    // ================= AI CHAT =================
+    function saveChats() {
+      localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chats));
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, activeChatId || '');
+    }
+
+    function createNewChat(switchToChat = true) {
+      const id = 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      chats.unshift({ id, title: 'New Conversation', messages: [], updatedAt: Date.now() });
+      activeChatId = id;
+      saveChats();
+      renderChatList();
+      renderChatMessages();
+      if (switchToChat) switchView('chat');
+    }
+
+    function selectChat(id) {
+      activeChatId = id;
+      saveChats();
+      renderChatList();
+      renderChatMessages();
+      switchView('chat');
+    }
+
+    function renameChat(id, e) {
+      e.stopPropagation();
+      const chat = chats.find(c => c.id === id);
+      if (!chat) return;
+      const newTitle = prompt('Rename conversation:', chat.title);
+      if (newTitle && newTitle.trim()) {
+        chat.title = newTitle.trim();
+        saveChats();
+        renderChatList();
+      }
+    }
+
+    function deleteChat(id, e) {
+      e.stopPropagation();
+      if (!confirm('Delete this conversation?')) return;
+      chats = chats.filter(c => c.id !== id);
+      if (!chats.length) {
+        createNewChat(false);
+      } else if (activeChatId === id) {
+        activeChatId = chats[0].id;
+      }
+      saveChats();
+      renderChatList();
+      renderChatMessages();
+    }
+
+    function renderChatList() {
+      const el = document.getElementById('chatList');
+      el.innerHTML = chats.map(c => {
+        const active = c.id === activeChatId;
+        return `
+          <div onclick="selectChat('${c.id}')" class="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer text-xs transition ${active ? 'bg-surface-800 text-white border border-zinc-700/80' : 'text-zinc-400 hover:bg-surface-850 hover:text-zinc-200'}">
+            <span class="truncate flex-1">${escapeHtml(c.title)}</span>
+            <div class="hidden group-hover:flex items-center gap-1 shrink-0">
+              <button onclick="renameChat('${c.id}', event)" title="Rename" class="p-1 hover:text-indigo-400">✏️</button>
+              <button onclick="deleteChat('${c.id}', event)" title="Delete" class="p-1 hover:text-red-400">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChatMessages() {
+      const container = document.getElementById('chatMessages');
+      const chat = chats.find(c => c.id === activeChatId);
+      if (!chat || !chat.messages.length) {
+        container.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center py-16 space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-2xl shadow-lg">✨</div>
+            <h3 class="text-xl font-bold text-white">How can I help you today?</h3>
+            <p class="text-sm text-zinc-400 max-w-md">Ask anything via OpenRouter, or switch to the <strong>AI Song Maker Studio</strong> to analyze reference tracks and create original music.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = chat.messages.map((m, idx) => {
+        const isUser = m.role === 'user';
+        return `
+          <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${isUser ? 'bg-indigo-600 text-white' : 'bg-surface-900 border border-zinc-800 text-zinc-100'}">
+              <div class="prose-msg break-words">${formatMessage(m.content)}</div>
+              <div class="mt-2 flex items-center justify-end gap-2 opacity-70 hover:opacity-100">
+                <button onclick="copyText(${idx})" class="text-[11px] hover:underline">📋 Copy</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function copyText(msgIndex) {
+      const chat = chats.find(c => c.id === activeChatId);
+      if (!chat || !chat.messages[msgIndex]) return;
+      navigator.clipboard.writeText(chat.messages[msgIndex].content);
+    }
+
+    async function sendChatMessage() {
+      const input = document.getElementById('chatInput');
+      const btn = document.getElementById('sendChatBtn');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const chat = chats.find(c => c.id === activeChatId);
+      if (!chat) return;
+
+      if (!chat.messages.length) {
+        chat.title = text.slice(0, 36) + (text.length > 36 ? '...' : '');
+      }
+
+      chat.messages.push({ role: 'user', content: text });
+      input.value = '';
+      input.style.height = 'auto';
+      saveChats();
+      renderChatList();
+      renderChatMessages();
+
+      // Add loading placeholder
+      chat.messages.push({ role: 'assistant', content: 'Thinking...' });
+      renderChatMessages();
+      btn.disabled = true;
+
+      try {
+        const reply = await callOpenRouter(chat.messages.slice(0, -1));
+        chat.messages[chat.messages.length - 1].content = reply || '(Empty response)';
+      } catch (err) {
+        chat.messages[chat.messages.length - 1].content = `⚠️ **Error:** ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        chat.updatedAt = Date.now();
+        saveChats();
+        renderChatMessages();
+      }
+    }
+
+    // ================= AI SONG MAKER STUDIO =================
+    function handleReferenceUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentRefFile = file;
+      document.getElementById('refFileName').textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      const player = document.getElementById('refAudioPlayer');
+      player.src = URL.createObjectURL(file);
+      document.getElementById('refPlayerWrap').classList.remove('hidden');
+      document.getElementById('analysisResultBox').classList.add('hidden');
+    }
+
+    function clearReferenceAudio() {
+      currentRefFile = null;
+      currentAnalysis = null;
+      document.getElementById('refAudioInput').value = '';
+      document.getElementById('refFileName').textContent = 'Click to upload reference audio';
+      document.getElementById('refPlayerWrap').classList.add('hidden');
+      document.getElementById('analysisResultBox').classList.add('hidden');
+    }
+
+    async function analyzeReferenceTrack() {
+      if (!currentRefFile) return;
+      const btn = document.getElementById('analyzeRefBtn');
+      btn.disabled = true;
+      btn.textContent = 'Analyzing audio...';
+
+      try {
+        // 1. Real Client-Side Web Audio API analysis
+        const arrayBuffer = await currentRefFile.arrayBuffer();
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+        const channel = audioBuffer.getChannelData(0);
+
+        // Calculate RMS Energy & Zero-Crossing Rate (brightness proxy)
+        let sumSq = 0;
+        let zeroCrossings = 0;
+        const step = Math.max(1, Math.floor(channel.length / 200000));
+        let count = 0;
+        for (let i = step; i < channel.length; i += step) {
+          const s = channel[i];
+          sumSq += s * s;
+          if ((channel[i - step] >= 0 && s < 0) || (channel[i - step] < 0 && s >= 0)) {
+            zeroCrossings++;
+          }
+          count++;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, count));
+        const zcr = zeroCrossings / Math.max(1, count);
+        const durationSec = Math.round(audioBuffer.duration);
+
+        // Simple energy-peak BPM estimation
+        const sampleRate = audioBuffer.sampleRate;
+        const windowSize = Math.floor(sampleRate * 0.05);
+        const energies = [];
+        for (let i = 0; i < channel.length; i += windowSize) {
+          let e = 0;
+          for (let j = i; j < i + windowSize && j < channel.length; j++) e += channel[j] * channel[j];
+          energies.push(e / windowSize);
+        }
+        const avgE = energies.reduce((a, b) => a + b, 0) / Math.max(1, energies.length);
+        let peaks = 0;
+        for (let i = 1; i < energies.length - 1; i++) {
+          if (energies[i] > avgE * 1.4 && energies[i] > energies[i - 1] && energies[i] > energies[i + 1]) peaks++;
+        }
+        let estBpm = Math.round((peaks / Math.max(1, durationSec)) * 60);
+        while (estBpm > 170) estBpm = Math.round(estBpm / 2);
+        while (estBpm < 65 && estBpm > 0) estBpm = Math.round(estBpm * 2);
+        if (!estBpm) estBpm = 110;
+
+        const energyLabel = rms > 0.18 ? 'High' : rms > 0.09 ? 'Medium' : 'Calm / Low';
+        const brightnessLabel = zcr > 0.12 ? 'Bright & Crisp' : zcr > 0.06 ? 'Balanced' : 'Warm & Deep';
+
+        currentAnalysis = {
+          genre: energyLabel === 'High' ? 'Upbeat Pop / Electronic' : 'Chill / Atmospheric Indie',
+          mood: brightnessLabel === 'Bright & Crisp' ? 'Energetic & Uplifting' : 'Warm & Introspective',
+          energy: `${energyLabel} (RMS ${rms.toFixed(2)})`,
+          tempo: `${estBpm} BPM`,
+          bpmValue: estBpm,
+          instruments: brightnessLabel === 'Bright & Crisp' ? 'Synths, crisp drums, bass' : 'Warm pads, soft percussion, keys/guitar',
+          vocals: 'Expressive studio lead',
+          atmosphere: `${brightnessLabel} mix, ${durationSec}s reference`
+        };
+
+        // 2. Optional OpenRouter enrichment based on extracted audio metrics
+        if (settings.openRouterKey) {
+          try {
+            const prompt = `Based on these measured audio features of a reference track (filename: "${currentRefFile.name}", duration: ${durationSec}s, estimated BPM: ${estBpm}, RMS energy: ${rms.toFixed(3)}, tonal character: ${brightnessLabel}), suggest broad musical characteristics in pure JSON with keys: genre, mood, instruments, vocals, atmosphere. Do NOT reference copyrighted artists or songs.`;
+            const aiText = await callOpenRouter([{ role: 'user', content: prompt }]);
+            const match = aiText.match(/\{[\s\S]*\}/);
+            if (match) {
+              const parsed = JSON.parse(match[0]);
+              currentAnalysis = { ...currentAnalysis, ...parsed };
+            }
+          } catch {}
+        }
+
+        renderAnalysisBox();
+      } catch (err) {
+        alert('Could not decode audio file: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Analyze Musical Characteristics';
+      }
+    }
+
+    function renderAnalysisBox() {
+      if (!currentAnalysis) return;
+      const box = document.getElementById('analysisResultBox');
+      const grid = document.getElementById('analysisGrid');
+      const items = [
+        ['Genre', currentAnalysis.genre],
+        ['Mood', currentAnalysis.mood],
+        ['Energy', currentAnalysis.energy],
+        ['Tempo', currentAnalysis.tempo],
+        ['Instruments', currentAnalysis.instruments],
+        ['Vocals', currentAnalysis.vocals],
+        ['Atmosphere', currentAnalysis.atmosphere]
+      ];
+      grid.innerHTML = items.map(([k, v]) => `
+        <div class="bg-surface-900 border border-zinc-800 rounded-lg p-2">
+          <div class="text-[10px] uppercase text-zinc-500">${k}</div>
+          <div class="text-zinc-200 font-medium mt-0.5">${escapeHtml(String(v || '-'))}</div>
+        </div>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function applyAnalysisToSettings() {
+      if (!currentAnalysis) return;
+      document.getElementById('songGenre').value = currentAnalysis.genre || '';
+      document.getElementById('songMood').value = currentAnalysis.mood || '';
+      if (currentAnalysis.bpmValue) document.getElementById('songBpm').value = currentAnalysis.bpmValue;
+      document.getElementById('songInstruments').value = currentAnalysis.instruments || '';
+      document.getElementById('songStyleDesc').value = `Broad atmosphere inspired by reference: ${currentAnalysis.atmosphere}. Vocals: ${currentAnalysis.vocals}.`;
+    }
+
+    // ================= AI LYRIC ASSISTANT =================
+    function openLyricAssistant() {
+      document.getElementById('lyricSuggestionBox').value = '';
+      document.getElementById('lyricModal').classList.remove('hidden');
+      document.getElementById('lyricModal').classList.add('flex');
+    }
+
+    function closeLyricAssistant() {
+      document.getElementById('lyricModal').classList.add('hidden');
+      document.getElementById('lyricModal').classList.remove('flex');
+    }
+
+    async function runLyricAssistant() {
+      const currentLyrics = document.getElementById('songLyrics').value.trim();
+      const instruction = document.getElementById('lyricInstruction').value.trim();
+      if (!instruction) return alert('Please describe how you want to edit or improve the lyrics.');
+
+      const btn = document.getElementById('runLyricAiBtn');
+      const box = document.getElementById('lyricSuggestionBox');
+      btn.disabled = true;
+      box.value = 'Generating lyric suggestion via OpenRouter...';
+
+      try {
+        const res = await callOpenRouter([
+          { role: 'system', content: 'You are a professional songwriter. Edit or expand the user lyrics strictly according to their request. Output only the lyrics.' },
+          { role: 'user', content: `Instruction: ${instruction}\n\nCurrent Lyrics:\n${currentLyrics || '(None yet)'}` }
+        ]);
+        box.value = res;
+      } catch (err) {
+        box.value = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function applyLyricSuggestion() {
+      const suggestion = document.getElementById('lyricSuggestionBox').value.trim();
+      if (!suggestion || suggestion.startsWith('Error:')) return;
+      document.getElementById('songLyrics').value = suggestion;
+      updateLyricsCount();
+      closeLyricAssistant();
+    }
+
+    // ================= SONG GENERATION =================
+    function buildMusicPrompt(form, isRegenerate) {
+      const variationNote = isRegenerate ? `Create a fresh, distinct original arrangement (Variation #${Math.floor(Math.random() * 900 + 100)}).` : 'Create a completely original musical composition.';
+      return [
+        `SONG TITLE: ${form.name}`,
+        `ORIGINALITY DIRECTIVE: ${variationNote} Do NOT copy any existing melody, recording, or imitate any specific artist's voice.`,
+        `GENRE: ${form.genre}`,
+        `MOOD: ${form.mood}`,
+        `VOCALS: ${form.vocals} (${form.language})`,
+        `TEMPO: ${form.bpm} BPM | DURATION: ${form.duration}s`,
+        `INSTRUMENTS: ${form.instruments}`,
+        `PRODUCTION STYLE: ${form.styleDesc}`,
+        currentAnalysis ? `REFERENCE ATMOSPHERE (BROAD STYLE ONLY): ${currentAnalysis.atmosphere} | Energy: ${currentAnalysis.energy}` : '',
+        `EXACT LYRICS TO PRESERVE:\n${form.lyrics || '(Instrumental - no lyrics)'}`
+      ].filter(Boolean).join('\n');
+    }
+
+    async function generateSong(isRegenerate = false) {
+      const form = {
+        name: document.getElementById('songName').value.trim() || 'Untitled Original Track',
+        genre: document.getElementById('songGenre').value.trim() || 'Pop',
+        mood: document.getElementById('songMood').value.trim() || 'Uplifting',
+        vocals: document.getElementById('songVocals').value,
+        language: document.getElementById('songLanguage').value.trim() || 'English',
+        duration: Number(document.getElementById('songDuration').value) || 120,
+        bpm: Number(document.getElementById('songBpm').value) || 110,
+        instruments: document.getElementById('songInstruments').value.trim(),
+        styleDesc: document.getElementById('songStyleDesc').value.trim(),
+        lyrics: document.getElementById('songLyrics').value // Exact preservation
+      };
+
+      const card = document.getElementById('generationOutputCard');
+      const badge = document.getElementById('genStatusBadge');
+      const prog = document.getElementById('genProgressText');
+      const errBox = document.getElementById('genErrorBox');
+      const audioRes = document.getElementById('genAudioResult');
+      const promptRes = document.getElementById('genPromptResult');
+      const genBtn = document.getElementById('generateSongBtn');
+
+      card.classList.remove('hidden');
+      errBox.classList.add('hidden');
+      audioRes.classList.add('hidden');
+      promptRes.classList.add('hidden');
+      genBtn.disabled = true;
+
+      const blueprint = buildMusicPrompt(form, isRegenerate);
+      lastBlueprintText = blueprint;
+      const songId = 'song_' + Date.now();
+
+      // CASE 1: No Audio API Configured -> Honest Prompt Blueprint Mode
+      if (!settings.audioEndpoint) {
+        badge.textContent = 'Prompt Blueprint';
+        badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300';
+        prog.textContent = 'Generated original production blueprint (no audio API connected).';
+        document.getElementById('genPromptBlueprint').textContent = blueprint;
+        promptRes.classList.remove('hidden');
+        document.getElementById('regenerateSongBtn').classList.remove('hidden');
+
+        saveSongToHistory({ id: songId, ...form, blueprint, hasAudio: false, createdAt: Date.now() });
+        genBtn.disabled = false;
+        return;
+      }
+
+      // CASE 2: Audio API Configured -> Real Network Request
+      badge.textContent = 'Generating...';
+      badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300';
+      prog.textContent = `Sending request to ${settings.audioEndpoint}...`;
+
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (settings.audioKey) headers['Authorization'] = `Bearer ${settings.audioKey}`;
+
+        const payload = settings.audioMode === 'binary'
+          ? { inputs: blueprint }
+          : { model: settings.audioModel || undefined, prompt: blueprint, lyrics: form.lyrics, duration: form.duration, bpm: form.bpm };
+
+        const res = await fetch(settings.audioEndpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`Provider returned HTTP ${res.status}. ${errText.slice(0, 220)}`);
+        }
+
+        let audioBlob = null;
+        if (settings.audioMode === 'binary') {
+          audioBlob = await res.blob();
+        } else {
+          const data = await res.json();
+          if (data.audio_base64) {
+            const bin = atob(data.audio_base64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            audioBlob = new Blob([arr], { type: data.mime_type || 'audio/mpeg' });
+          } else if (data.audio_url) {
+            const audioFetch = await fetch(data.audio_url);
+            if (!audioFetch.ok) throw new Error('Failed to fetch returned audio_url.');
+            audioBlob = await audioFetch.blob();
+          } else {
+            throw new Error('API did not return audio_url or audio_base64.');
+          }
+        }
+
+        await saveAudioBlob(songId, audioBlob);
+        const objUrl = URL.createObjectURL(audioBlob);
+        const player = document.getElementById('generatedAudioPlayer');
+        player.src = objUrl;
+        const dl = document.getElementById('downloadAudioBtn');
+        dl.href = objUrl;
+        dl.download = `${form.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.mp3`;
+
+        badge.textContent = 'Audio Ready';
+        badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+        prog.textContent = 'Original audio generated and saved to Song History.';
+        audioRes.classList.remove('hidden');
+        document.getElementById('regenerateSongBtn').classList.remove('hidden');
+
+        saveSongToHistory({ id: songId, ...form, blueprint, hasAudio: true, createdAt: Date.now() });
+      } catch (err) {
+        badge.textContent = 'Error';
+        badge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300';
+        prog.textContent = 'Audio generation failed. No fake audio was created.';
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        genBtn.disabled = false;
+      }
+    }
+
+    function copyBlueprint() {
+      navigator.clipboard.writeText(lastBlueprintText);
+      alert('Prompt blueprint copied!');
+    }
+
+    function resetStudio() {
+      document.getElementById('songName').value = '';
+      document.getElementById('songLyrics').value = '';
+      updateLyricsCount();
+      clearReferenceAudio();
+      document.getElementById('generationOutputCard').classList.add('hidden');
+      document.getElementById('regenerateSongBtn').classList.add('hidden');
+    }
+
+    // ================= SONG HISTORY =================
+    function saveSongToHistory(song) {
+      songs.unshift(song);
+      localStorage.setItem(STORAGE_KEYS.SONGS, JSON.stringify(songs));
+      updateStatusIndicators();
+    }
+
+    async function renderSongHistory() {
+      const container = document.getElementById('songHistoryList');
+      if (!songs.length) {
+        container.innerHTML = `<div class="col-span-full text-center py-12 bg-surface-900 border border-zinc-800 rounded-2xl text-sm text-zinc-400">No songs saved yet. Create your first track in the AI Song Maker Studio!</div>`;
+        return;
+      }
+
+      container.innerHTML = songs.map(s => `
+        <div class="bg-surface-900 border border-zinc-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+          <div class="space-y-1">
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="font-semibold text-sm text-white">${escapeHtml(s.name)}</h4>
+              <span class="text-[10px] px-2 py-0.5 rounded-full ${s.hasAudio ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${s.hasAudio ? 'Audio' : 'Blueprint'}</span>
+            </div>
+            <p class="text-xs text-zinc-400">${escapeHtml(s.genre)} • ${escapeHtml(s.mood)} • ${s.bpm} BPM • ${escapeHtml(s.vocals)}</p>
+            <p class="text-[11px] text-zinc-500">${new Date(s.createdAt).toLocaleString()}</p>
+          </div>
+
+          <div id="hist-audio-${s.id}" class="hidden">
+            <audio controls class="w-full h-9"></audio>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-zinc-800/80">
+            ${s.hasAudio ? `<button onclick="playHistorySong('${s.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs">▶ Play / Download</button>` : ''}
+            <button onclick="loadSongInStudio('${s.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs">🎛 Load in Studio</button>
+            <button onclick="deleteSong('${s.id}')" class="ml-auto px-3 py-1.5 rounded-lg bg-red-600/15 hover:bg-red-600/25 text-red-400 text-xs">🗑 Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function playHistorySong(id) {
+      const blob = await getAudioBlob(id);
+      if (!blob) return alert('Audio file not found in local IndexedDB.');
+      const wrap = document.getElementById(`hist-audio-${id}`);
+      const audio = wrap.querySelector('audio');
+      audio.src = URL.createObjectURL(blob);
+      wrap.classList.remove('hidden');
+      audio.play();
+    }
+
+    function loadSongInStudio(id) {
+      const s = songs.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('songName').value = s.name || '';
+      document.getElementById('songGenre').value = s.genre || '';
+      document.getElementById('songMood').value = s.mood || '';
+      document.getElementById('songVocals').value = s.vocals || 'Male';
+      document.getElementById('songLanguage').value = s.language || 'English';
+      document.getElementById('songDuration').value = s.duration || 120;
+      document.getElementById('songBpm').value = s.bpm || 110;
+      document.getElementById('songInstruments').value = s.instruments || '';
+      document.getElementById('songStyleDesc').value = s.styleDesc || '';
+      document.getElementById('songLyrics').value = s.lyrics || '';
+      updateLyricsCount();
+      switchView('studio');
+    }
+
+    async function deleteSong(id) {
+      if (!confirm('Delete this song from history?')) return;
+      songs = songs.filter(s => s.id !== id);
+      localStorage.setItem(STORAGE_KEYS.SONGS, JSON.stringify(songs));
+      await deleteAudioBlob(id).catch(() => {});
+      updateStatusIndicators();
+      renderSongHistory();
+    }
+
+    // ================= UTILS =================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatMessage(text) {
+      let html = escapeHtml(text);
+      html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\n/g, '<br>');
+      return html;
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
